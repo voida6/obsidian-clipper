@@ -410,10 +410,17 @@ declare global {
 	}
 
 	let highlighterCSSPromise: Promise<void> | null = null;
+	let highlighterCSSLink: HTMLLinkElement | null = null;
+	let highlighterCSSResolve: (() => void) | null = null;
 	function ensureHighlighterCSS(): Promise<void> {
-		if (!highlighterCSSPromise) {
+		// SPA navigation can remove the stylesheet without reloading this script.
+		if (!highlighterCSSPromise || !highlighterCSSLink?.isConnected) {
+			// A removed link may never fire load or error; don't leave its waiters hanging.
+			highlighterCSSResolve?.();
 			highlighterCSSPromise = new Promise<void>((resolve) => {
+				highlighterCSSResolve = resolve;
 				const link = document.createElement('link');
+				highlighterCSSLink = link;
 				link.rel = 'stylesheet';
 				link.href = browser.runtime.getURL('highlighter.css');
 				link.onload = () => resolve();
